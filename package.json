@@ -1,6 +1,6 @@
 {
   "name": "@lennix1337/pi-ripwire-but-better",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "type": "module",
   "description": "Native Pi extension for Ripwire code navigation, explicit project checks, and bounded, inspectable evidence.",
   "license": "MIT",
