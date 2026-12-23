@@ -124,7 +124,7 @@ test('incomplete navigation returns a native error and preserves inspectable rec
   assert.equal(saved.details.output, 'x'.repeat(40));
 });
 
-test('native CLI search compacts only the known legend and retains raw receipt', async t => {
+test('a second native CLI search gives the model only the rows and retains the raw receipt', async t => {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'rw-compact-'));
   const root = path.join(dir, 'repo'), bin = path.join(dir, 'bin'), store = path.join(dir, 'store');
   await mkdir(root); await mkdir(bin);
@@ -149,13 +149,14 @@ test('native CLI search compacts only the known legend and retains raw receipt',
   assert.deepEqual(loaded.errors, []);
   t.after(async () => { for (const handler of loaded.extensions[0].handlers.get('session_shutdown') || []) await handler({}, {}); });
   const tools = loaded.extensions[0].tools;
+  await tools.get('ripwire').definition.execute('first', { root, action: 'search', query: 'navigate' });
   const result = await tools.get('ripwire').definition.execute('compact', { root, action: 'search', query: 'navigate' });
   assert.equal(result.isError, false);
   assert.match(result.details.output, /^<!-- ripwire grep schema=/);
   const text = JSON.parse(result.content[0].text);
   assert.match(text.output, /^<grep /);
   assert.equal(text.output, output.slice(output.indexOf('-->') + 3));
-  assert.match(text.recovery, new RegExp(result.details.id));
+  assert.equal(text.id, result.details.id);
   const saved = await tools.get('project_evidence').definition.execute('raw', { id: result.details.id });
   assert.equal(saved.details.output, result.details.output);
 });

@@ -136,7 +136,7 @@ test('a dispatched resident failure keeps an inspectable uncertain receipt witho
   const f = await fixtureRepo(t, {});
   await assert.rejects(navigateResident({ ...f, root: `${f.root}/.pi`, action: 'search', query: 'x', resident: pool }), /single repository root/);
   assert.equal(children.length, 0);
-  const result = await navigateResident({ ...f, action: 'search', query: 'hang', resident: pool });
+  const { receipt: result } = await navigateResident({ ...f, action: 'search', query: 'hang', resident: pool });
   assert.equal(result.status, 'transport_error');
   assert.equal(result.exitCode, null);
   assert.match(result.output, /timeout.*not replayed/i);
@@ -149,7 +149,7 @@ test('a dispatched resident failure keeps an inspectable uncertain receipt witho
 test('navigation integrates resident output with saved evidence and keeps CLI-only actions outside the pool', async t => {
   const { pool } = await poolFor(t);
   const f = await fixtureRepo(t, {});
-  const result = await navigateResident({ ...f, action: 'search', query: 'needle', resident: pool });
+  const { receipt: result } = await navigateResident({ ...f, action: 'search', query: 'needle', resident: pool });
   assert.equal(result.transport, 'mcp-stdio');
   assert.equal(result.status, 'completed');
   assert.equal(result.protocol._fresh, 'ok');
@@ -157,10 +157,10 @@ test('navigation integrates resident output with saved evidence and keeps CLI-on
   assert.equal(saved.output, result.output);
   assert.equal(saved.transport, 'mcp-stdio');
   assert.deepEqual([...residentActions].sort(), ['search', 'task']);
-  const cli = await navigate({ ...f, action: 'quality', binary: process.execPath });
+  const { receipt: cli } = await navigate({ ...f, action: 'quality', binary: process.execPath });
   assert.equal(cli.transport, undefined);
   assert.equal(cli.status, 'nonzero_exit');
-  const refused = await navigateResident({ ...f, action: 'quality', resident: pool });
+  const { receipt: refused } = await navigateResident({ ...f, action: 'quality', resident: pool });
   assert.equal(refused.status, 'transport_error');
   assert.match(refused.output, /Unsupported resident action/);
 });

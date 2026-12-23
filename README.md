@@ -52,7 +52,9 @@ Small, explicit interfaces; discover capabilities before execution; progressive 
 
 Root must be the absolute root of one Git repository, never a parent grouping projects. Navigation actions: `map`, `task`, `search` (literal), `symbol`, `callers`, `callees`, `impact`, `exemplar`, `edit_check`, `quality`, `test_gate`. The last two return the actual CLI exit code; nonzero gates are not automatically tool failures.
 
-Successful CLI `search` responses shorten only the recognized grep/v1 explanatory legend; match XML, limits and freshness stay intact. Unknown legends, diagnostics and incomplete results are unchanged. The response includes a concise `legend` and `recovery` pointer; `details` and `project_evidence` keep the exact original. Paging offsets and byte counts always refer to that original, not the preview. Resident MCP JSON has no matching legend and is unchanged.
+Ripwire explains its attributes again in every answer (2 to 4 KB). In one session the model reads the legend of each action once, with its first answer; later answers carry only the rows, `id`, `status`, `exitCode` and, when cut, `nextOffset`. Comments inside quoted source are kept. `details` and `project_evidence` keep the exact original, and `nextOffset` refers to it.
+
+`task` asks for 3,000 tokens: with 2,200 most of the budget went to the legend and the answer named 4 of 40 ranked places.
 
 Navigation returns up to 6 KB of output; follow `nextOffset` for more. Checks return the last 4 KB, where runners print the verdict: `offset` is where that page starts, `nextOffset` is `null`, and `project_evidence` with `offset: 0` reads the beginning. Total capture is capped at 4 MiB: overflow terminates execution and cannot pass a check. Pages are byte-offset based and capped at 12 KB. JSON metadata adds some context overhead; small outputs are not automatically smaller than plain CLI output. Raw logs are not injected into prompts. No routing hook, always-on primer, automatic retries or inference; the only automatic runs are the opt-in `onEdit` checks below.
 

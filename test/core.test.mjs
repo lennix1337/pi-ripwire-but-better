@@ -231,7 +231,7 @@ test('output cap and pre-aborted execution', async () => {
 test('navigation bounds output, stores full local log and nonzero status', async t => {
   const f = await fixture(t);
 
-  const result = await navigate({ ...f, binary: process.execPath, action: 'map' });
+  const { receipt: result } = await navigate({ ...f, binary: process.execPath, action: 'map' });
   assert.equal(result.status, 'nonzero_exit'); assert.ok(result.id);
   assert.equal((await evidence({ ...f, id: result.id })).exitCode, result.exitCode);
 });
