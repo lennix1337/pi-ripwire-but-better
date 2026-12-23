@@ -6,7 +6,7 @@ import { CASES, rng, pick } from './property-support.mjs';
 // external: The action allow-list is a security boundary.
 const ALLOWED = ['map', 'task', 'search', 'symbol', 'callers', 'callees', 'impact', 'exemplar', 'edit_check', 'quality', 'test_gate'];
 const VERB_FLAG = { task: 'for', search: 'grep', symbol: 'around', callers: 'callers', callees: 'callees', impact: 'impact', exemplar: 'exemplar', edit_check: 'edit-check' };
-const FIXED_FLAGS = { map: ['--top-k=12', '--max-tokens=2200'], task: ['--token-budget=2200'], search: ['--limit=12'], quality: ['--quality-delta'], test_gate: ['--test-gate'] };
+const FIXED_FLAGS = { map: ['--top-k=12', '--max-tokens=2200'], task: ['--token-budget=3000'], search: ['--limit=12'], quality: ['--quality-delta'], test_gate: ['--test-gate'] };
 const HOSTILE_ACTIONS = ['shell', '__proto__', 'constructor', 'toString', 'hasOwnProperty', 'valueOf', ' map', 'map ', 'MAP', 'Search', 'edit-check', 'search\u0000', ''];
 const ROOTS = ['/repo', 'C:\\repo', '/tmp/a b', '/x; rm -rf /'];
 const PLAIN = ['a', 'Z', '9', ' ', '-', '=', ';', '&', '|', '`', '$', '"', "'", '\\', '/', '\u00e9', '\ud83d\ude00', '\u2028', '\u007f'];

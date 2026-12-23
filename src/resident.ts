@@ -1,6 +1,7 @@
 // @ts-nocheck -- follows the reloadable, untyped modules in this package.
 import { spawn } from 'node:child_process';
 import { StringDecoder } from 'node:string_decoder';
+import { TASK_TOKENS } from './core.ts';
 
 const tools = { search: ['grep', 'pattern'], task: ['for', 'task'] };
 const uncertain = reason => new Error(`Resident MCP ${reason}; dispatched requests were not replayed. Inspect the failure before another request.`);
@@ -108,7 +109,7 @@ function createServer(root, { binary, spawnProcess, timeoutMs, maxBytes }) {
         initialized = true;
       }
       const [name, field] = tools[action];
-      const result = await call('tools/call', { name, arguments: { path: root, [field]: query, ...(action === 'search' ? { limit: 12 } : { budget_tokens: 2200 }) } }, signal, deadline);
+      const result = await call('tools/call', { name, arguments: { path: root, [field]: query, ...(action === 'search' ? { limit: 12 } : { budget_tokens: TASK_TOKENS }) } }, signal, deadline);
       return toolResult(result, fail);
     },
     async close() {

@@ -13,13 +13,10 @@ type ResidentPool = ReturnType<typeof createResidentPool>;
 const incomplete = ['timeout', 'cancelled', 'output_limit', 'transport_error'];
 
 
-async function runNavigation(params: { root: string; action: string; query?: string }, signal: AbortSignal | undefined, resident: ResidentPool | undefined) {
-  if (resident === undefined || !residentActions.has(params.action)) {
-    const result = await navigate({ ...params, query: params.query, signal });
-    return { content: textResult(navigationPreview(result)).content, details: result, isError: incomplete.includes(result.status) };
-  }
-  const result = await navigateResident({ ...params, query: params.query, signal, resident });
-  return { content: textResult(navigationPreview(result)).content, details: result, isError: incomplete.includes(result.status) || result.exitCode !== 0 };
+async function runNavigation(params: { root: string; action: string; query?: string }, signal: AbortSignal | undefined, resident: ResidentPool | undefined, legendsRead: Set<string>) {
+  const pooled = resident !== undefined && residentActions.has(params.action);
+  const { receipt, output } = pooled ? await navigateResident({ ...params, query: params.query, signal, resident }) : await navigate({ ...params, query: params.query, signal });
+  return { content: textResult(navigationPreview(receipt, output, legendsRead)).content, details: receipt, isError: incomplete.includes(receipt.status) || pooled && receipt.exitCode !== 0 };
 }
 
 const residentFromEnv = (env = process.env) => env.PI_RIPWIRE_RESIDENT === '1' ? createResidentPool({ binary: env.PI_RIPWIRE_BINARY || 'ripwire' }) : undefined;
@@ -32,6 +29,7 @@ const warn = (ctx: { ui: { notify(text: string, level: 'warning'): void } }, tex
 export default function extension(pi: ExtensionAPI) {
   const autocheck = createAutocheck();
   const resident = residentFromEnv();
+  const legendsRead = new Set<string>();
   pi.on('session_start', (_event, ctx) => {
     void reapStaleHeadTrees().catch(error => warn(ctx, `pi-ripwire: stale Ripwire HEAD checkouts not removed: ${error.message}`));
   });
@@ -49,14 +47,14 @@ export default function extension(pi: ExtensionAPI) {
   });
   pi.registerTool({
     name: 'ripwire', label: 'Ripwire', annotations: { readOnlyHint: true },
-    description: 'Navigate one Git repository with bounded structural context. Start with task + query; use callers/impact for known symbols. Fixed verbs, no shell. Full output is available through project_evidence. Does not run builds. With PI_RIPWIRE_RESIDENT=1, search/task use session-owned MCP and report transport/freshness; other actions keep CLI.',
+    description: 'Navigate one Git repository by structure. task: the ranked places for a question in your words. callers, callees and impact: who uses a symbol and what a change reaches. search: every line with one exact literal (spaces included), or with any of several written A|B. The rest of a long answer is in project_evidence. Does not run builds.',
     parameters: Type.Object({
       root: Type.String({ description: 'Absolute root of one Git repository, not its parent or subdirectory' }),
       action: Type.Unsafe<string>({ type: 'string', enum: actions }),
-      query: Type.Optional(Type.String({ maxLength: 2000, description: 'Task, exact literal, or symbol; required except map/quality/test_gate' })),
+      query: Type.Optional(Type.String({ maxLength: 2000, description: 'Question, literal or symbol; required except map/quality/test_gate' })),
     }, { additionalProperties: false }),
     async execute(_id, params, signal) {
-      try { return await runNavigation(params, signal, resident); } catch (error) { return failure(error); }
+      try { return await runNavigation(params, signal, resident, legendsRead); } catch (error) { return failure(error); }
     },
   });
   pi.registerTool({

@@ -9,6 +9,7 @@ import { profiles } from './profiles.ts';
 export const actions = ['map', 'task', 'search', 'symbol', 'callers', 'callees', 'impact', 'exemplar', 'edit_check', 'quality', 'test_gate'];
 const hash = value => createHash('sha256').update(value).digest('hex');
 const maxLog = 4 * 1024 * 1024;
+export const TASK_TOKENS = 3000;
 export const defaultStore = () => process.env.PI_RIPWIRE_EVIDENCE_DIR || path.join(os.homedir(), '.pi', 'agent', 'evidence', 'pi-ripwire');
 // external: Ripwire quality and test-gate create temporary HEAD checkouts.
 const slowActions = new Set(['quality', 'test_gate', 'edit_check']);
@@ -119,7 +120,7 @@ export function ripwireArgs(root, action, query = '') {
   const args = [root];
   if (verbs[action]) args.push(`--${verbs[action]}=${query}`);
   if (action === 'map') args.push('--top-k=12', '--max-tokens=2200');
-  if (action === 'task') args.push('--token-budget=2200');
+  if (action === 'task') args.push(`--token-budget=${TASK_TOKENS}`);
   if (action === 'search') args.push('--limit=12');
   if (action === 'quality') args.push('--quality-delta');
   if (action === 'test_gate') args.push('--test-gate');
@@ -193,7 +194,7 @@ export async function navigate({ root, action, query = '', signal, store = defau
     try { receipt.reapedHeadTrees = (await reapStaleHeadTrees()).length; } catch (error) { receipt.reapError = error.message; }
   }
   await save(store, id, result.output, receipt);
-  return { ...receipt, ...page(result.output, 0, 6000) };
+  return { receipt: { ...receipt, ...page(result.output, 0, 6000) }, output: result.output };
 }
 
 export const residentActions = new Set(['search', 'task']);
@@ -206,7 +207,7 @@ export async function navigateResident({ root, action, query = '', signal, store
     .catch(error => ({ code: null, output: error.message, truncated: false, reason: 'transport_error' }));
   const receipt = { schema: 'pi-ripwire/v1', id, kind: 'navigation', root, action, transport: 'mcp-stdio', ...(result.metadata ? { protocol: result.metadata } : {}), status: result.reason || (result.code === 0 ? 'completed' : 'nonzero_exit'), exitCode: result.code, elapsedMs: Date.now() - started, capturedBytes: Buffer.byteLength(result.output), truncated: result.truncated, interpretation: 'Native MCP read result; protocol freshness retained. Not CLI-output parity or full project validation.' };
   await save(store, id, result.output, receipt);
-  return { ...receipt, ...page(result.output, 0, 6000) };
+  return { receipt: { ...receipt, ...page(result.output, 0, 6000) }, output: result.output };
 }
 
 
