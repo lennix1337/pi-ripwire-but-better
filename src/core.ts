@@ -1,7 +1,7 @@
 // @ts-nocheck -- untyped JavaScript kept in a .ts file so Pi's /reload re-reads it (see test/loader.test.mjs); it was never type-checked as .mjs.
 import { spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdir, readFile, writeFile, open, realpath, stat, readdir, rm, unlink } from 'node:fs/promises';
+import { mkdir, readFile, writeFile, open, realpath, stat, readdir, rm, unlink, copyFile, rename } from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import { profiles } from './profiles.ts';
@@ -112,6 +112,24 @@ export async function repositoryRoot(input) {
   return root;
 }
 
+const INDEX_DAYS = 14;
+/**
+ * The index file of one checkout. Ripwire keys its own by path in the temporary directory, so every new worktree parsed the whole
+ * repository again. Here a checkout without one starts from the newest index of the same repository and parses only what differs.
+ */
+export async function indexFile(root, store = defaultStore()) {
+  const { code, output } = await execute('git', ['-C', root, 'rev-parse', '--git-common-dir']);
+  if (code !== 0) throw new Error(`No Git directory for ${root}`);
+  const dir = path.join(store, 'index', hash(await realpath(path.resolve(root, output.trim()))).slice(0, 16)), file = path.join(dir, `${hash(root).slice(0, 16)}.ripwirecache`);
+  await mkdir(dir, { recursive: true, mode: 0o700 });
+  const found = await Promise.all((await readdir(dir)).filter(name => name.endsWith('.ripwirecache')).map(async name => ({ path: path.join(dir, name), at: (await stat(path.join(dir, name))).mtimeMs })));
+  if (found.some(index => index.path === file)) return file;
+  const recent = found.filter(({ at }) => Date.now() - at < INDEX_DAYS * 86_400_000).sort((a, b) => b.at - a.at);
+  await Promise.all(found.filter(index => !recent.includes(index)).map(index => rm(index.path, { force: true })));
+  if (recent.length) { const copy = `${file}.${randomUUID()}`; await copyFile(recent[0].path, copy); await rename(copy, file); }
+  return file;
+}
+
 export function ripwireArgs(root, action, query = '') {
   if (!actions.includes(action)) throw new Error('Unknown Ripwire action');
   if (typeof query !== 'string' || query.length > 2000 || /[\x00-\x1f]/.test(query)) throw new Error('Invalid query');
@@ -188,7 +206,8 @@ async function save(store, id, output, receipt) {
 export async function navigate({ root, action, query = '', signal, store = defaultStore(), binary = 'ripwire' }) {
   root = await repositoryRoot(root);
   const id = randomUUID(); const started = Date.now();
-  const result = await execute(binary, ripwireArgs(root, action, query), { cwd: root, signal, timeout: navigationTimeout(action) });
+  const args = ripwireArgs(root, action, query);
+  const result = await execute(binary, [...args, `--cache=${await indexFile(root, store)}`], { cwd: root, signal, timeout: navigationTimeout(action) });
   const receipt = { schema: 'pi-ripwire/v1', id, kind: 'navigation', root, action, status: result.reason || (result.code === 0 ? 'completed' : 'nonzero_exit'), exitCode: result.code, elapsedMs: Date.now() - started, capturedBytes: Buffer.byteLength(result.output), truncated: result.truncated, interpretation: 'CLI evidence only; nonzero quality/test-gate codes are not automatically execution failures' };
   if (result.reason) {
     try { receipt.reapedHeadTrees = (await reapStaleHeadTrees()).length; } catch (error) { receipt.reapError = error.message; }
